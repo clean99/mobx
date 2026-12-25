@@ -99,7 +99,7 @@ export function set(obj: any, key: any, value?: any): void {
     }
     if (isObservableObject(obj)) {
         const adm: ObservableObjectAdministration = (obj as any as IIsObservableObject)[$mobx]
-        if (!hasProp(adm.target_, key) && isObservableProp(obj, key)) {
+        if (!hasProp(adm.target_, key) && key in adm.target_ && isObservableProp(obj, key)) {
             // Decorated members live on the prototype, `set_` would shadow them with an own property
             if (!Reflect.set(adm.target_, key, value)) {
                 die(34, String(key))

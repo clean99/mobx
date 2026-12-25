@@ -20,6 +20,7 @@ import {
     createAtom,
     runInAction,
     isComputedProp,
+    makeAutoObservable,
     set
 } from "../../src/mobx"
 import {
@@ -1480,6 +1481,13 @@ test("set assigns @computed members through their setter", () => {
         /It is not possible to assign a new value to a computed value/
     )
     t.equal(todo.length, 3)
+})
+
+test("set does not turn a deleted property into a plain one", () => {
+    const todo = makeAutoObservable({ title: "old" })
+    Reflect.deleteProperty(todo, "title")
+    expect(() => set(todo, "title", "new")).toThrow(/already annotated/)
+    t.equal("title" in todo, false)
 })
 
 test("4616 - autorun reacts to @observable accessor that is lazy on entry", () => {
