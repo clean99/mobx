@@ -19,7 +19,8 @@ import {
     IAtom,
     createAtom,
     runInAction,
-    isComputedProp
+    isComputedProp,
+    set
 } from "../../src/mobx"
 import {
     action,
@@ -1424,6 +1425,61 @@ test("4616 - set on @observable accessor before first read materialises it", () 
     o.count = 42
     expect(adm.values_.has("count")).toBe(true)
     t.equal(o.count, 42)
+})
+
+test("set updates @observable accessor fields", () => {
+    class Base {
+        @observable accessor title = "old"
+    }
+    class Todo extends Base {
+        @observable accessor done = false
+        @observable accessor unread = 0
+    }
+
+    const todo = new Todo()
+    const seen: string[] = []
+    const events: string[] = []
+    const dispose = autorun(() => seen.push(`${todo.title} ${todo.done}`))
+    observe(todo, change => events.push(`${change.type} ${String(change.name)}`))
+
+    set(todo, { title: "new", done: true })
+    set(todo, "unread", 1)
+    todo.title = "newer"
+    dispose()
+
+    t.deepEqual(seen, ["old false", "new true", "newer true"])
+    t.deepEqual(events, ["update title", "update done", "update unread", "update title"])
+    t.equal(todo.unread, 1)
+    t.deepEqual(Object.keys(todo), [])
+
+    // Unknown keys are still added
+    set(todo, "extra", 1)
+    t.equal(isObservableProp(todo, "extra"), true)
+    t.deepEqual(Object.keys(todo), ["extra"])
+})
+
+test("set assigns @computed members through their setter", () => {
+    class Todo {
+        @observable accessor title = "old"
+        @computed get upper() {
+            return this.title.toUpperCase()
+        }
+        set upper(value: string) {
+            this.title = value.toLowerCase()
+        }
+        @computed get length() {
+            return this.title.length
+        }
+    }
+
+    const todo = new Todo()
+    set(todo, "upper", "NEW")
+    t.equal(todo.title, "new")
+    t.equal(todo.upper, "NEW")
+    expect(() => set(todo, "length", 1)).toThrow(
+        /It is not possible to assign a new value to a computed value/
+    )
+    t.equal(todo.length, 3)
 })
 
 test("4616 - autorun reacts to @observable accessor that is lazy on entry", () => {

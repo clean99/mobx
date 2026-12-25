@@ -10,9 +10,11 @@ import {
     isObservableMap,
     isObservableSet,
     isObservableObject,
+    isObservableProp,
     startBatch,
     die,
-    arrayFrom
+    arrayFrom,
+    hasProp
 } from "../internal"
 
 export function keys<K>(map: ObservableMap<K, any>): ReadonlyArray<K>
@@ -96,7 +98,15 @@ export function set(obj: any, key: any, value?: any): void {
         return
     }
     if (isObservableObject(obj)) {
-        ;(obj as any as IIsObservableObject)[$mobx].set_(key, value)
+        const adm: ObservableObjectAdministration = (obj as any as IIsObservableObject)[$mobx]
+        if (!hasProp(adm.target_, key) && isObservableProp(obj, key)) {
+            // Decorated members live on the prototype, `set_` would shadow them with an own property
+            if (!Reflect.set(adm.target_, key, value)) {
+                die(34, String(key))
+            }
+        } else {
+            adm.set_(key, value)
+        }
     } else if (isObservableMap(obj)) {
         obj.set(key, value)
     } else if (isObservableSet(obj)) {
