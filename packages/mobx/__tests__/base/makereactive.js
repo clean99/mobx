@@ -598,6 +598,78 @@ test("compare structurally, ref", () => {
     d()
 })
 
+test("compare structurally, symbol keys", () => {
+    const s = Symbol("s")
+    const a = mobx.observable.object(
+        {
+            x: undefined
+        },
+        {
+            x: mobx.observableStruct
+        }
+    )
+
+    let changed = 0
+    const d = mobx.autorun(() => {
+        mobx.toJS(a)
+        changed++
+    })
+
+    expect(changed).toBe(1)
+    a.x = { y: 2, [s]: 1 }
+    expect(changed).toBe(2)
+    a.x = { y: 2, [s]: 1 }
+    expect(changed).toBe(2)
+    a.x = { y: 2, [s]: 2 }
+    expect(changed).toBe(3)
+    expect(a.x[s]).toBe(2)
+    a.x = { y: 2 }
+    expect(changed).toBe(4)
+    expect(a.x[s]).toBeUndefined()
+
+    d()
+})
+
+test("computedStruct compares own enumerable symbol keys", () => {
+    const s = Symbol("s")
+
+    class Store {
+        n = 1
+
+        constructor() {
+            mobx.makeObservable(this, {
+                n: mobx.observable,
+                out: mobx.computedStruct
+            })
+        }
+
+        get out() {
+            return { a: 1, [s]: this.n }
+        }
+    }
+
+    const store = new Store()
+    const seen = []
+    const d = mobx.autorun(() => seen.push(store.out[s]))
+
+    store.n = 2
+    store.n = 3
+    d()
+
+    expect(seen).toEqual([1, 2, 3])
+
+    const n = mobx.observable.box(1)
+    const c = mobx.computed(() => ({ a: 1, [s]: n.get() }), { equals: mobx.compareStructural })
+    const seenComputed = []
+    const d2 = mobx.autorun(() => seenComputed.push(c.get()[s]))
+
+    n.set(2)
+    n.set(3)
+    d2()
+
+    expect(seenComputed).toEqual([1, 2, 3])
+})
+
 test("double declare property", () => {
     const o = {}
     mobx.extendObservable(o, {

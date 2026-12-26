@@ -520,6 +520,62 @@ test("deepEquals should yield correct results for complex objects #1118 - 2", ()
     expect(mobx.compareStructural(a1, a4)).toBe(false)
 })
 
+test("compareStructural should compare own enumerable symbol keys", () => {
+    const s1 = Symbol("field")
+    const s2 = Symbol("other")
+    const a = {}
+    const b = {}
+    a[s1] = a
+    b[s1] = b
+    const c = {}
+    const d = {}
+    c[s1] = { x: 1 }
+    d[s1] = { x: 2 }
+
+    expect(mobx.compareStructural({ [s1]: 1 }, { [s1]: 1 })).toBe(true)
+    expect(mobx.compareStructural({ [s1]: 1 }, { [s1]: 2 })).toBe(false)
+    expect(mobx.compareStructural({ [s1]: 1 }, {})).toBe(false)
+    expect(mobx.compareStructural({ [s1]: 1 }, { [s2]: 1 })).toBe(false)
+    expect(mobx.compareStructural({ a: { [s1]: 1 } }, { a: { [s1]: 2 } })).toBe(false)
+    expect(mobx.compareStructural({ a: { [s1]: 1 } }, { a: { [s1]: 1 } })).toBe(true)
+    expect(mobx.compareStructural(a, b)).toBe(true)
+    expect(mobx.compareStructural(c, d)).toBe(false)
+    expect(mobx.compareStructural(mobx.observable({ [s1]: 1 }), { [s1]: 1 })).toBe(true)
+    expect(mobx.compareStructural(mobx.observable({ [s1]: 1 }), { [s1]: 2 })).toBe(false)
+
+    class A {
+        constructor(v) {
+            this[s1] = v
+            mobx.makeObservable(this, { [s1]: mobx.observable })
+        }
+    }
+    expect(mobx.compareStructural(new A(1), new A(1))).toBe(true)
+    expect(mobx.compareStructural(new A(1), new A(2))).toBe(false)
+
+    // Only own enumerable symbols take part in the comparison
+    const hidden = {}
+    Object.defineProperty(hidden, s1, { value: 1, enumerable: false })
+    const proto = Object.create({ [s1]: 1 })
+    proto.a = 1
+    expect(mobx.compareStructural(hidden, {})).toBe(true)
+    expect(mobx.compareStructural(proto, { a: 1 })).toBe(true)
+
+    // String keys keep comparing as before
+    expect(mobx.compareStructural({ a: 1, b: { c: 2 } }, { a: 1, b: { c: 2 } })).toBe(true)
+    expect(mobx.compareStructural({ a: 1 }, { a: 2 })).toBe(false)
+})
+
+test("compareShallow should compare own enumerable symbol keys", () => {
+    const s1 = Symbol("field")
+    const s2 = Symbol("other")
+
+    expect(mobx.compareShallow({ [s1]: 1 }, { [s1]: 1 })).toBe(true)
+    expect(mobx.compareShallow({ [s1]: 1 }, { [s1]: 2 })).toBe(false)
+    expect(mobx.compareShallow({ [s1]: 1 }, {})).toBe(false)
+    expect(mobx.compareShallow({ [s1]: 1 }, { [s2]: 1 })).toBe(false)
+    expect(mobx.compareShallow({ [s1]: { a: 1 } }, { [s1]: { a: 1 } })).toBe(false)
+})
+
 test("compareShallow should require types to be equal", () => {
     const sh = mobx.compareShallow
     const obs = mobx.observable

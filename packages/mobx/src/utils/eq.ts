@@ -5,6 +5,7 @@ import {
     isES6Set,
     isObservableSet,
     hasProp,
+    getPlainObjectKeys,
     isFunction,
     objectPrototype,
     arrayFrom
@@ -151,10 +152,10 @@ function eq(a: any, b: any, depth: number, aStack?: any[], bStack?: any[]) {
         }
     } else {
         // Deep compare objects.
-        const keys = Object.keys(a)
+        const keys = getPlainObjectKeys(a)
         const length = keys.length
         // Ensure that both objects contain the same number of properties before comparing deep equality.
-        if (Object.keys(b).length !== length) {
+        if (getPlainObjectKeys(b).length !== length) {
             return false
         }
         for (let i = 0; i < length; i++) {
